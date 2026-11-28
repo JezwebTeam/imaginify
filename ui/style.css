@@ -18,6 +18,8 @@
 }
 
 * { box-sizing: border-box; }
+/* `hidden` must win over any display a class sets (e.g. .actions, .screen). */
+[hidden] { display: none !important; }
 
 html, body { height: 100%; margin: 0; }
 
@@ -68,9 +70,16 @@ input[type="text"], input[type="number"] { user-select: text; -webkit-user-selec
 input[type="range"] { width: 320px; accent-color: var(--accent); }
 input[type="checkbox"] { accent-color: var(--accent); }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.topbar { display: flex; align-items: center; gap: 16px; }
 .brand { display: flex; align-items: baseline; gap: 12px; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+
+/* Screen switch: each screen's parts sit directly in the body grid. */
+.modes { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
+.modes button { border: 0; padding: 5px 16px; border-radius: 6px; }
+.modes button[aria-selected="true"] { background: var(--selected); }
+.screen { display: contents; }
+body.mode-design { grid-template-rows: auto 1fr; }
 
 .card { background: var(--card); border-radius: 10px; padding: 12px 14px; min-height: 0; }
 .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -133,3 +142,38 @@ dialog h2 { font-size: 16px; margin-bottom: 6px; }
 .results-list { max-height: 300px; overflow-y: auto; padding-left: 18px; margin: 8px 0 16px; user-select: text; -webkit-user-select: text; }
 .results-list li { margin-bottom: 4px; }
 .results-list .err { color: var(--danger); }
+
+/* ---------- Design screen ---------- */
+
+.design-body { display: grid; grid-template-columns: 230px minmax(0, 1fr) 280px; gap: 12px; min-height: 0; }
+.design .card { display: flex; flex-direction: column; min-width: 0; }
+.ds-note { margin: 4px 0 0; }
+.ds-stage {
+  flex: 1; min-height: 0; display: flex; overflow: auto; padding: 24px;
+  background: var(--canvas); border-radius: 6px;
+}
+.ds-frame { position: relative; margin: auto; flex: none; box-shadow: 0 0 0 1px var(--border), 0 10px 34px rgba(0, 0, 0, 0.45); }
+.ds-frame.transparent { background: repeating-conic-gradient(#c9ccd2 0 25%, #f1f2f4 0 50%) 0 0 / 16px 16px; }
+.ds-frame canvas { display: block; width: 100%; height: 100%; }
+.ds-props { gap: 16px; overflow-y: auto; }
+.ds-props .card-head { margin-bottom: 0; }
+.ds-group { display: flex; flex-direction: column; gap: 8px; }
+.ds-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.ds-label .dim { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ds-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ds-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--dim); }
+.ds-fields input { width: 100%; }
+.ds-err { margin: 0; color: var(--danger); }
+.ds-warn { margin: 0; color: var(--crop); }
+input[type="color"] { width: 38px; height: 30px; padding: 2px; border: 1px solid var(--dim); border-radius: 6px; background: transparent; cursor: pointer; }
+
+#ds-new-form { display: flex; flex-direction: column; gap: 12px; }
+#ds-new-form h2 { margin-bottom: 0; }
+.ds-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ds-preset { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-color: var(--border); }
+.ds-preset[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+.ds-shape-box { width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+.ds-shape { border: 1.5px solid var(--dim); border-radius: 2px; }
+.ds-preset[aria-pressed="true"] .ds-shape { border-color: var(--text); }
+.ds-preset-name { display: block; font-weight: 600; }
+.ds-preset-size { display: block; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }

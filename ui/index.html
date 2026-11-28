@@ -10,7 +10,11 @@
   <header class="topbar">
     <div class="brand">
       <h1>Imaginify</h1>
-      <span class="dim">Resize · Crop · Compress · Convert &nbsp;|&nbsp; <span id="version"></span> by JezPress</span>
+      <span class="dim">Resize · Crop · Compress · Convert · Design &nbsp;|&nbsp; <span id="version"></span> by JezPress</span>
+    </div>
+    <div class="modes" role="tablist" aria-label="Screen">
+      <button role="tab" id="mode-optimise" aria-controls="screen-optimise" aria-selected="true">Optimise</button>
+      <button role="tab" id="mode-design" aria-controls="screen-design" aria-selected="false" tabindex="-1">Design</button>
     </div>
     <div class="actions">
       <button id="add-files" class="primary">Add files</button>
@@ -20,6 +24,7 @@
     </div>
   </header>
 
+  <div id="screen-optimise" class="screen" role="tabpanel" aria-labelledby="mode-optimise">
   <main class="body">
     <section class="card files">
       <div class="card-head">
@@ -111,6 +116,60 @@
     <button id="cancel" hidden>Cancel</button>
     <button id="process" class="go">Process selected (0)</button>
   </footer>
+  </div>
+
+  <div id="screen-design" class="screen design" role="tabpanel" aria-labelledby="mode-design" hidden>
+    <main class="design-body">
+      <section class="card ds-layers">
+        <div class="card-head"><h2>Layers</h2></div>
+        <p class="dim small ds-note">No layers yet.</p>
+      </section>
+
+      <section class="card ds-canvas">
+        <div class="card-head">
+          <button id="ds-new" class="small">New design…</button>
+          <span class="spacer"></span>
+          <span id="ds-info" class="dim small"></span>
+          <label class="small dim" for="ds-zoom">Zoom</label>
+          <select id="ds-zoom" class="small">
+            <option value="fit">Fit</option>
+            <option value="0.25">25%</option>
+            <option value="0.5">50%</option>
+            <option value="1">100%</option>
+            <option value="2">200%</option>
+          </select>
+        </div>
+        <div id="ds-stage" class="ds-stage">
+          <div id="ds-frame" class="ds-frame"><canvas id="ds-view"></canvas></div>
+        </div>
+      </section>
+
+      <section class="card ds-props">
+        <div class="card-head"><h2>Design</h2></div>
+        <form id="ds-size-form" class="ds-group" novalidate>
+          <span class="ds-label">Size <span class="dim">px</span></span>
+          <div class="ds-fields">
+            <label>Width <input id="ds-w" type="number" min="1" max="8192" step="1" required></label>
+            <label>Height <input id="ds-h" type="number" min="1" max="8192" step="1" required></label>
+          </div>
+          <div class="row gap">
+            <button type="button" id="ds-swap" class="small" title="Swap width and height">Swap</button>
+            <button type="submit" id="ds-apply" class="small primary">Apply size</button>
+          </div>
+          <p id="ds-size-err" class="ds-err" role="alert" hidden></p>
+          <span class="dim small">Layers keep their place, measured from the top-left corner.</span>
+        </form>
+        <div class="ds-group">
+          <span class="ds-label">Background</span>
+          <div class="row gap">
+            <input type="color" id="ds-bg" aria-label="Background colour">
+            <label class="check"><input type="checkbox" id="ds-transparent"> Transparent</label>
+          </div>
+          <span class="dim small">JPG has no transparency, so transparent areas export as white.</span>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <dialog id="results">
     <h2 id="results-title">Done</h2>
@@ -122,6 +181,35 @@
     </div>
   </dialog>
 
+  <dialog id="ds-new-dialog" aria-labelledby="ds-new-title">
+    <form id="ds-new-form" method="dialog" novalidate>
+      <h2 id="ds-new-title">New design</h2>
+      <span class="ds-label">Preset</span>
+      <div id="ds-presets" class="ds-presets"></div>
+      <span class="ds-label">Custom size</span>
+      <div class="row gap wrap">
+        <label class="field">Width <input id="ds-new-w" type="number" min="1" max="8192" step="1" required> px</label>
+        <button type="button" id="ds-new-swap" class="small" title="Swap width and height">Swap</button>
+        <label class="field">Height <input id="ds-new-h" type="number" min="1" max="8192" step="1" required> px</label>
+      </div>
+      <span id="ds-new-limit" class="dim small"></span>
+      <span class="ds-label">Background</span>
+      <div class="row gap">
+        <input type="color" id="ds-new-bg" aria-label="Background colour">
+        <label class="check"><input type="checkbox" id="ds-new-transparent"> Transparent</label>
+      </div>
+      <p id="ds-new-err" class="ds-err" role="alert" hidden></p>
+      <p id="ds-new-warn" class="ds-warn" hidden>This replaces the current design. Designs can't be saved in this version, so export it first if you want to keep it.</p>
+      <div class="row gap end">
+        <button type="button" id="ds-new-cancel">Cancel</button>
+        <button type="submit" class="primary">Create design</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="design/model.js"></script>
+  <script src="design/render.js"></script>
+  <script src="design/screen.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

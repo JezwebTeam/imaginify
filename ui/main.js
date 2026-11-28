@@ -579,6 +579,13 @@ function wire() {
 
   const filesCard = document.querySelector('.files');
   getCurrentWebview().onDragDropEvent((event) => {
+    const design = window.ImaginifyDesign;
+    if (design && design.isActive()) {
+      // Drops on the Design screen are the design's (images placed from phase 3), never the file list's.
+      filesCard.classList.remove('drop-target');
+      if (design.onDrop) design.onDrop(event.payload);
+      return;
+    }
     const { type } = event.payload;
     if (type === 'enter' || type === 'over') filesCard.classList.add('drop-target');
     else filesCard.classList.remove('drop-target');
