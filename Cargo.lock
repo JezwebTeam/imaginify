@@ -1802,7 +1802,9 @@ name = "imaginify"
 version = "1.1.0"
 dependencies = [
  "imaginify-core",
+ "percent-encoding",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

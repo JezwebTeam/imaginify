@@ -4,6 +4,7 @@
 //! Everything here is UI-free so it can be tested with `cargo test -p imaginify-core`.
 
 mod decode;
+mod design;
 mod encode;
 mod geometry;
 mod output;
@@ -20,6 +21,10 @@ use serde::{Deserialize, Serialize};
 
 pub use decode::{
     decode, decode_first_frame, first_frame, Animation, Codec, Decoded, Pixels, MAX_ANIMATION_BYTES, MAX_INPUT_BYTES,
+};
+pub use design::{
+    check_design_pixels, check_design_size, design_file_base, design_source, export_design, DesignExport, DesignFormat,
+    DesignSaved, MAX_DESIGN_PIXELS, MAX_DESIGN_SIDE,
 };
 pub use geometry::{crop_rect, target_size};
 pub use output::{sanitize_suffix, write_unique};
@@ -182,7 +187,9 @@ pub struct Preview {
     pub data: Vec<u8>,
 }
 
-pub fn preview(path: &Path, max_side: u32) -> Result<Preview> {
+/// The first frame, upright and sRGB, scaled down (never up) so its longer
+/// side is at most `max_side`, plus the full image's width and height.
+pub(crate) fn scaled_first_frame(path: &Path, max_side: u32) -> Result<(DynamicImage, u32, u32)> {
     let img = decode::decode_first_frame(path)?;
     let (w, h) = img.dimensions();
     let scale = (max_side as f64 / w.max(h) as f64).min(1.0);
@@ -193,6 +200,11 @@ pub fn preview(path: &Path, max_side: u32) -> Result<Preview> {
     } else {
         img
     };
+    Ok((small, w, h))
+}
+
+pub fn preview(path: &Path, max_side: u32) -> Result<Preview> {
+    let (small, w, h) = scaled_first_frame(path, max_side)?;
     let (mime, data) = if small.color().has_alpha() {
         ("image/png", encode::png_fast(&small)?)
     } else {

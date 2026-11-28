@@ -5,9 +5,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use imaginify_core::{Job, Outcome, Progress, Settings};
-use serde::Serialize;
-use tauri::ipc::{Channel, Response};
+use imaginify_core::{DesignExport, DesignSaved, Job, Outcome, Preview, Progress, Settings};
+use serde::{Deserialize, Serialize};
+use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::{Manager, State};
 
 /// Longest side of the preview image sent to the window.
@@ -74,12 +74,107 @@ async fn preview(path: PathBuf, gate: State<'_, Arc<PreviewGate>>) -> Result<Res
     })
     .await
     .map_err(|e| e.to_string())??;
+    Ok(image_reply(p))
+}
+
+/// The binary layout `preview` and `design_image` reply with (see `preview`).
+fn image_reply(p: Preview) -> Response {
     let mut out = Vec::with_capacity(p.data.len() + 9);
     out.extend_from_slice(&p.width.to_le_bytes());
     out.extend_from_slice(&p.height.to_le_bytes());
     out.push(u8::from(p.mime == "image/png"));
     out.extend_from_slice(&p.data);
-    Ok(Response::new(out))
+    Response::new(out)
+}
+
+/// Images placed on a design decode one at a time, so adding a handful of
+/// large photos at once cannot decode them all in parallel and exhaust memory.
+/// An export holds it too, so a decode never overlaps an export's encode.
+#[derive(Default)]
+struct DesignSourceLock(Mutex<()>);
+
+/// An image to place on a design: same binary reply as `preview`, always PNG,
+/// longer side at most `max_side` (the design's longer side).
+#[tauri::command]
+async fn design_image(
+    path: PathBuf,
+    max_side: u32,
+    lock: State<'_, Arc<DesignSourceLock>>,
+    batch: State<'_, Batch>,
+) -> Result<Response, String> {
+    // An export or batch already holds a lot of memory: refuse rather than queue a large decode behind it.
+    if batch.running.load(Ordering::SeqCst) {
+        return Err("Imaginify is still saving. Add the image when it has finished.".into());
+    }
+    let lock = Arc::clone(&lock);
+    let p = tauri::async_runtime::spawn_blocking(move || {
+        let _turn = lock.0.lock().unwrap_or_else(|p| p.into_inner());
+        imaginify_core::design_source(&path, max_side).map_err(|e| format!("{e:#}"))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(image_reply(p))
+}
+
+fn check_out_dir(out_dir: &std::path::Path) -> Result<(), String> {
+    if out_dir.as_os_str().is_empty() {
+        return Err("Choose an output folder first.".into());
+    }
+    if !out_dir.is_absolute() {
+        return Err("The output folder must be a full path. Use Browse… to pick one.".into());
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportMeta {
+    #[serde(flatten)]
+    export: DesignExport,
+    out_dir: PathBuf,
+}
+
+/// Save a finished design. The body is its pixels as raw RGBA (width x height
+/// x 4 bytes), sent as raw bytes so a large design is not turned into a JSON
+/// number array. Header `x-meta` is percent-encoded JSON
+/// `{width, height, format, quality, name, outDir}`: percent-encoded because a
+/// header value must be ASCII and names and folders need not be.
+#[tauri::command]
+async fn export_design(
+    request: Request<'_>,
+    batch: State<'_, Batch>,
+    lock: State<'_, Arc<DesignSourceLock>>,
+) -> Result<DesignSaved, String> {
+    let InvokeBody::Raw(pixels) = request.body() else {
+        return Err("Internal error: the design was not sent as pixels.".into());
+    };
+    let meta = request
+        .headers()
+        .get("x-meta")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Internal error: the export settings are missing.")?;
+    let meta = percent_encoding::percent_decode_str(meta)
+        .decode_utf8()
+        .map_err(|_| "Internal error: the export settings are not valid text.")?;
+    let meta: ExportMeta =
+        serde_json::from_str(&meta).map_err(|e| format!("Internal error: unreadable export settings ({e})."))?;
+    check_out_dir(&meta.out_dir)?;
+    // Refuse a bad size, or pixels that do not match it, before copying them out of the request.
+    imaginify_core::check_design_pixels(meta.export.width, meta.export.height, pixels.len())
+        .map_err(|e| format!("{e:#}"))?;
+    if batch.running.swap(true, Ordering::SeqCst) {
+        return Err("Wait for the current batch to finish, then export again.".into());
+    }
+    let _running = RunningGuard(&batch.running);
+    let pixels = pixels.clone();
+    let lock = Arc::clone(&lock);
+    tauri::async_runtime::spawn_blocking(move || {
+        // Waits for an image that is already loading, then keeps new ones out until the file is written.
+        let _turn = lock.0.lock().unwrap_or_else(|p| p.into_inner());
+        imaginify_core::export_design(pixels, &meta.export, &meta.out_dir).map_err(|e| format!("{e:#}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -90,12 +185,7 @@ async fn process(
     on_progress: Channel<Progress>,
     batch: State<'_, Batch>,
 ) -> Result<Vec<Outcome>, String> {
-    if out_dir.as_os_str().is_empty() {
-        return Err("Choose an output folder first.".into());
-    }
-    if !out_dir.is_absolute() {
-        return Err("The output folder must be a full path. Use Browse… to pick one.".into());
-    }
+    check_out_dir(&out_dir)?;
     if batch.running.swap(true, Ordering::SeqCst) {
         return Err("A batch is already running.".into());
     }
@@ -142,9 +232,12 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(Batch::default())
         .manage(Arc::new(PreviewGate::default()))
+        .manage(Arc::new(DesignSourceLock::default()))
         .invoke_handler(tauri::generate_handler![
             scan_paths,
             preview,
+            design_image,
+            export_design,
             process,
             cancel_processing,
             default_output_dir,
