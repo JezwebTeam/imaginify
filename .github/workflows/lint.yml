@@ -23,7 +23,7 @@ jobs:
     name: Rust fmt + clippy + tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Tauri's Linux build dependencies (clippy compiles the app crate too),
       # plus NASM for mozjpeg's SIMD code.
@@ -52,8 +52,8 @@ jobs:
     name: Window JavaScript
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: node --check
@@ -70,7 +70,7 @@ jobs:
     name: Helper scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Python syntax (.claude/scripts)
         run: |
@@ -102,6 +102,6 @@ jobs:
     name: Version spots agree
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: check_versions.py
         run: python3 .claude/scripts/check_versions.py

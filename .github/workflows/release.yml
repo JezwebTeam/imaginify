@@ -55,7 +55,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Resolve and verify version
         id: version
@@ -86,9 +86,9 @@ jobs:
     env:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -130,7 +130,7 @@ jobs:
           cp "dist/Imaginify-Setup-$VERSION.exe" out/
           ls -l out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: imaginify-windows
           path: out/*
@@ -144,7 +144,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14        # Apple Silicon
+          - runner: macos-15        # Apple Silicon (macos-14 was retired by GitHub in 2026)
             arch: arm64
           - runner: macos-15-intel  # Intel. If GitHub retires this label, drop the row and say so in the release notes.
             arch: x86_64
@@ -152,9 +152,9 @@ jobs:
       VERSION: ${{ needs.verify.outputs.version }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -196,7 +196,7 @@ jobs:
           cp "$1" "out/Imaginify-$VERSION-macos-$ARCH.dmg"
           ls -l out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: imaginify-macos-${{ matrix.arch }}
           path: out/*
@@ -213,7 +213,7 @@ jobs:
     env:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/download-artifact@v4
         with:
