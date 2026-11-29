@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Imaginify</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fonts/fonts.css">
 </head>
 <body>
   <header class="topbar">
@@ -122,12 +123,24 @@
     <main class="design-body">
       <section class="card ds-layers">
         <div class="card-head"><h2>Layers</h2></div>
-        <p class="dim small ds-note">No layers yet.</p>
+        <ul id="ds-layer-list" class="ds-layer-list" aria-label="Layers, top first"></ul>
+        <p id="ds-layers-empty" class="dim small ds-note">No layers yet. Add an image or some text.</p>
+        <div class="row gap wrap">
+          <button type="button" id="ds-layer-up" class="small" title="Bring forward">Move up</button>
+          <button type="button" id="ds-layer-down" class="small" title="Send backward">Move down</button>
+          <button type="button" id="ds-layer-dup" class="small" title="Duplicate (Cmd/Ctrl+D)">Duplicate</button>
+          <button type="button" id="ds-layer-del" class="small ds-danger" title="Delete (Delete key)">Delete</button>
+        </div>
       </section>
 
       <section class="card ds-canvas">
         <div class="card-head">
           <button id="ds-new" class="small">New design…</button>
+          <button id="ds-add-image" class="small primary">Add image</button>
+          <button id="ds-add-text" class="small primary">Add text</button>
+          <span class="ds-sep"></span>
+          <button id="ds-undo" class="small" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+          <button id="ds-redo" class="small" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
           <span class="spacer"></span>
           <span id="ds-info" class="dim small"></span>
           <label class="small dim" for="ds-zoom">Zoom</label>
@@ -140,12 +153,26 @@
           </select>
         </div>
         <div id="ds-stage" class="ds-stage">
-          <div id="ds-frame" class="ds-frame"><canvas id="ds-view"></canvas></div>
+          <div id="ds-frame" class="ds-frame">
+            <canvas id="ds-view"></canvas>
+            <div id="ds-overlay" class="ds-overlay">
+              <div id="ds-sel" class="ds-sel" hidden>
+                <i class="ds-handle" data-h="nw"></i><i class="ds-handle" data-h="ne"></i>
+                <i class="ds-handle" data-h="sw"></i><i class="ds-handle" data-h="se"></i>
+              </div>
+              <div id="ds-guide-v" class="ds-guide v" hidden></div>
+              <div id="ds-guide-h" class="ds-guide h" hidden></div>
+            </div>
+          </div>
         </div>
+        <p id="ds-toast" class="ds-toast" role="status" aria-live="polite" hidden></p>
+        <p class="dim small ds-hint">Drag to move · drag a corner to resize (Shift frees the shape) · hold Alt to stop snapping · double-click text to edit · drop images on the canvas</p>
       </section>
 
       <section class="card ds-props">
-        <div class="card-head"><h2>Design</h2></div>
+        <div class="card-head"><h2 id="ds-props-title">Design</h2></div>
+        <div id="ds-layer-props" class="ds-props-body" hidden></div>
+        <div id="ds-doc-props" class="ds-props-body">
         <form id="ds-size-form" class="ds-group" novalidate>
           <span class="ds-label">Size <span class="dim">px</span></span>
           <div class="ds-fields">
@@ -166,6 +193,17 @@
             <label class="check"><input type="checkbox" id="ds-transparent"> Transparent</label>
           </div>
           <span class="dim small">JPG has no transparency, so transparent areas export as white.</span>
+        </div>
+        <div class="ds-group">
+          <span class="ds-label">Shortcuts</span>
+          <ul class="ds-tips">
+            <li>Click a layer on the canvas or in the list to edit it</li>
+            <li>Arrow keys nudge 1 px, with Shift 10 px</li>
+            <li>Delete removes, Cmd/Ctrl+D duplicates</li>
+            <li>Cmd/Ctrl+Z undoes, add Shift to redo</li>
+            <li>Esc deselects</li>
+          </ul>
+        </div>
         </div>
       </section>
     </main>
@@ -199,7 +237,7 @@
         <label class="check"><input type="checkbox" id="ds-new-transparent"> Transparent</label>
       </div>
       <p id="ds-new-err" class="ds-err" role="alert" hidden></p>
-      <p id="ds-new-warn" class="ds-warn" hidden>This replaces the current design. Designs can't be saved in this version, so export it first if you want to keep it.</p>
+      <p id="ds-new-warn" class="ds-warn" hidden>This replaces the current design. Undo brings it back, but designs can't be saved in this version.</p>
       <div class="row gap end">
         <button type="button" id="ds-new-cancel">Cancel</button>
         <button type="submit" class="primary">Create design</button>
@@ -209,6 +247,8 @@
 
   <script src="design/model.js"></script>
   <script src="design/render.js"></script>
+  <script src="design/stage.js"></script>
+  <script src="design/layers.js"></script>
   <script src="design/screen.js"></script>
   <script src="main.js"></script>
 </body>

@@ -1,0 +1,27 @@
+/* Fonts bundled for Design mode text layers. All are under the SIL Open Font
+   License 1.1 (OFL.txt in each folder), converted to WOFF2 from
+   github.com/google/fonts. Variable fonts cover weights 100-900. */
+
+@font-face { font-family: "Inter"; src: url("inter/Inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "Inter"; src: url("inter/Inter-Italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+
+@font-face { font-family: "Roboto"; src: url("roboto/Roboto.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "Roboto"; src: url("roboto/Roboto-Italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+
+@font-face { font-family: "Montserrat"; src: url("montserrat/Montserrat.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "Montserrat"; src: url("montserrat/Montserrat-Italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+
+@font-face { font-family: "Poppins"; src: url("poppins/Poppins-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Poppins"; src: url("poppins/Poppins-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Poppins"; src: url("poppins/Poppins-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Poppins"; src: url("poppins/Poppins-BoldItalic.woff2") format("woff2"); font-weight: 700; font-style: italic; }
+
+@font-face { font-family: "Playfair Display"; src: url("playfairdisplay/PlayfairDisplay.woff2") format("woff2"); font-weight: 400 900; font-style: normal; }
+@font-face { font-family: "Playfair Display"; src: url("playfairdisplay/PlayfairDisplay-Italic.woff2") format("woff2"); font-weight: 400 900; font-style: italic; }
+
+@font-face { font-family: "Lora"; src: url("lora/Lora.woff2") format("woff2"); font-weight: 400 700; font-style: normal; }
+@font-face { font-family: "Lora"; src: url("lora/Lora-Italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; }
+
+@font-face { font-family: "Bebas Neue"; src: url("bebasneue/BebasNeue-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+
+@font-face { font-family: "Pacifico"; src: url("pacifico/Pacifico-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; }
