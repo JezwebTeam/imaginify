@@ -96,6 +96,7 @@ async function loadSettings() {
   set('crop-ratio', 'value', saved.cropRatio);
   $('quality-out').textContent = $('quality').value;
   $('out-dir').value = saved.outDir || await invoke('default_output_dir');
+  window.ImaginifyDesign?.showOutDir?.(); // the Design screen shows the same folder
 }
 
 /** Settings for the Rust side, or null after telling the user what is wrong. */
@@ -593,11 +594,18 @@ function wire() {
   });
 
   getCurrentWindow().onCloseRequested(async (event) => {
-    if (!state.running) return;
-    const quit = await ask(
-      'Images are still being processed. Images already saved are complete; the rest will not be processed.\n\nQuit anyway?',
-      { title: 'Imaginify', kind: 'warning', okLabel: 'Quit', cancelLabel: 'Keep working' },
-    );
+    const design = window.ImaginifyDesign;
+    const reasons = [];
+    if (state.running) {
+      reasons.push('Images are still being processed. Images already saved are complete; the rest will not be processed.');
+    }
+    if (design?.exporting) {
+      reasons.push('Your design is still being exported and will not be saved (a hidden temporary file may be left in the output folder).');
+    } else if (design?.hasUnexportedWork?.()) {
+      reasons.push("Your design has changes that haven't been exported. Designs can't be saved in this version, so they will be lost.");
+    }
+    if (!reasons.length) return;
+    const quit = await ask(`${reasons.join('\n\n')}\n\nQuit anyway?`, { title: 'Imaginify', kind: 'warning', okLabel: 'Quit', cancelLabel: 'Keep working' });
     if (!quit) event.preventDefault();
   });
 }

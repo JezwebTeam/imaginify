@@ -33,7 +33,7 @@ fn settings(format: DesignFormat, name: &str) -> DesignExport {
 }
 
 fn export(rgba: Vec<u8>, e: &DesignExport, out: &Path) -> DesignSaved {
-    export_design(rgba, e, out).unwrap_or_else(|err| panic!("{err:#}"))
+    export_design(&rgba, e, out).unwrap_or_else(|err| panic!("{err:#}"))
 }
 
 fn files_in(dir: &Path) -> Vec<String> {
@@ -142,7 +142,7 @@ fn refuses_pixels_that_do_not_match_the_size() {
         [rgba.clone(), vec![0; 4]].concat(),
         Vec::new(),
     ] {
-        let err = export_design(bad, &settings(DesignFormat::Png, "Bad"), dir.path()).unwrap_err();
+        let err = export_design(&bad, &settings(DesignFormat::Png, "Bad"), dir.path()).unwrap_err();
         assert!(format!("{err:#}").contains("do not match"), "{err:#}");
     }
     assert!(
@@ -165,7 +165,7 @@ fn refuses_bad_sizes_before_reading_pixels() {
         e.width = w;
         e.height = h;
         // A tiny buffer: the size check must fail first, without allocating for the claimed size.
-        assert!(export_design(vec![0; 16], &e, dir.path()).is_err(), "{w} x {h}");
+        assert!(export_design(&[0; 16], &e, dir.path()).is_err(), "{w} x {h}");
     }
     assert!(files_in(dir.path()).is_empty());
 }

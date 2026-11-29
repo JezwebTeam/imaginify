@@ -94,8 +94,11 @@
     setSpacing(ctx, 0);
   }
 
-  /** Draw `doc` onto `ctx`, `s` canvas pixels per design pixel. */
-  D.drawDoc = (ctx, doc, s) => {
+  /**
+   * Draw `doc` onto `ctx`, `s` canvas pixels per design pixel. `sharper` maps
+   * image keys to higher-resolution bitmaps fetched for an export.
+   */
+  D.drawDoc = (ctx, doc, s, sharper) => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(s, 0, 0, s, 0, 0);
@@ -109,9 +112,10 @@
       ctx.globalAlpha = l.opacity;
       if (l.type === 'image') {
         const im = D.images.get(l.src);
-        if (im) {
+        const bitmap = (sharper && sharper.get(l.src)) || (im && im.bitmap);
+        if (bitmap) {
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(im.bitmap, l.x, l.y, l.w, l.h);
+          ctx.drawImage(bitmap, l.x, l.y, l.w, l.h);
         }
       } else {
         drawText(ctx, l, s);

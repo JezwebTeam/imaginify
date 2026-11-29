@@ -34,7 +34,17 @@
   D.IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'gif'];
 
   /** Everything the Design screen shows. `doc` is the only part undo restores. */
-  D.state = { doc: null, sel: null, zoom: 'fit', scale: 1, viewPx: 1 };
+  /**
+   * `revision` moves on with every edit, undo and redo; `exportedRevision` is
+   * the revision the last successful export drew.
+   */
+  D.state = { doc: null, sel: null, zoom: 'fit', scale: 1, viewPx: 1, revision: 0, exportedRevision: 0 };
+
+  /** Image keys an export in progress is drawing, so they are never released under it. */
+  D.pinnedImages = new Set();
+
+  /** True when the design has changes that were never exported (designs cannot be saved in 1.2.0). */
+  D.hasUnexportedWork = () => D.state.revision !== D.state.exportedRevision && D.state.doc.layers.length > 0;
 
   /** Placed images by key: { bitmap, name, width, height } (width/height of the original file). */
   D.images = new Map();
@@ -42,9 +52,16 @@
   /** Most decoded pixels all placed images may hold at once (4 bytes each, so about 800 MB). */
   D.IMAGE_BUDGET_PIXELS = 200e6;
 
+  /** Pixels an export has reserved for sharper copies it is loading or drawing. */
+  D.reservedPixels = 0;
+
 
   const PREFS_KEY = 'imaginify.design.v1';
-  const DEFAULTS = { width: 1080, height: 1080, background: '#ffffff', screen: 'optimise' };
+  const DEFAULTS = {
+    width: 1080, height: 1080, background: '#ffffff', screen: 'optimise',
+    format: 'png', quality: 88, name: 'Design',
+  };
+  const FORMATS = ['png', 'jpeg', 'webp'];
   const COLOUR = /^#[0-9a-f]{6}$/i;
   const HISTORY_MAX = 100;
   /** Edits with the same key within this many ms share one undo step (typing, sliding). */
@@ -98,6 +115,7 @@
     if (undoStack.length > HISTORY_MAX) undoStack.shift();
     redoStack = [];
     lastKey = null;
+    D.state.revision += 1;
     D.releaseImages();
   };
 
@@ -108,7 +126,7 @@
   D.releaseImages = () => {
     const used = usedImages(true);
     for (const [key, im] of D.images) {
-      if (!used.has(key)) {
+      if (!used.has(key) && !D.pinnedImages.has(key)) {
         im.bitmap.close();
         D.images.delete(key);
       }
@@ -117,6 +135,7 @@
 
   /** Save the state before a change. Changes with the same key in quick succession share one step. */
   D.checkpoint = (key) => {
+    D.state.revision += 1; // every edit counts, including ones merged into the previous undo step
     const now = Date.now();
     if (key && key === lastKey && now - lastTime < COALESCE_MS) {
       lastTime = now;
@@ -137,13 +156,22 @@
   }
 
   /**
-   * Pixels placed images will still hold after the next edit. An edit discards
-   * redo, so images only redo refers to do not count against the budget.
+   * Pixels placed images will still hold after the next edit, plus what an
+   * export has reserved. An edit discards redo, so images only redo refers to
+   * do not count; images an export is drawing do.
    */
   D.imagePixelsAfterEdit = () => {
     const used = usedImages(false);
-    let n = 0;
+    for (const key of D.pinnedImages) used.add(key);
+    let n = D.reservedPixels;
     for (const [key, im] of D.images) if (used.has(key)) n += im.bitmap.width * im.bitmap.height;
+    return n;
+  };
+
+  /** Pixels held right now: every placed image in memory (redo-only ones too) plus reservations. */
+  D.imagePixelsHeld = () => {
+    let n = D.reservedPixels;
+    for (const im of D.images.values()) n += im.bitmap.width * im.bitmap.height;
     return n;
   };
 
@@ -156,6 +184,7 @@
     const o = JSON.parse(snap);
     D.state.doc = o.doc;
     D.state.sel = o.doc.layers.some((l) => l.id === o.sel) ? o.sel : null;
+    D.state.revision += 1;
     lastKey = null;
     D.refresh();
   }
@@ -189,6 +218,9 @@
       prefs.background = saved.background;
     }
     if (saved.screen === 'design' || saved.screen === 'optimise') prefs.screen = saved.screen;
+    if (FORMATS.includes(saved.format)) prefs.format = saved.format;
+    if (Number.isInteger(saved.quality) && saved.quality >= 1 && saved.quality <= 100) prefs.quality = saved.quality;
+    if (typeof saved.name === 'string' && saved.name.length <= 200) prefs.name = saved.name;
     return prefs;
   };
 

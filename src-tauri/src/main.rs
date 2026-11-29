@@ -166,15 +166,21 @@ async fn export_design(
         return Err("Wait for the current batch to finish, then export again.".into());
     }
     let _running = RunningGuard(&batch.running);
-    let pixels = pixels.clone();
-    let lock = Arc::clone(&lock);
-    tauri::async_runtime::spawn_blocking(move || {
-        // Waits for an image that is already loading, then keeps new ones out until the file is written.
-        let _turn = lock.0.lock().unwrap_or_else(|p| p.into_inner());
-        imaginify_core::export_design(pixels, &meta.export, &meta.out_dir).map_err(|e| format!("{e:#}"))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    // Encode straight from the request body instead of copying it into a
+    // 'static buffer for spawn_blocking (up to 256 MB saved). block_in_place
+    // moves this runtime worker's other tasks elsewhere while the blocking work
+    // runs; Tauri's runtime is multi-threaded, which block_in_place requires.
+    let saved = tokio::task::block_in_place(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // Waits for an image that is already loading, then keeps new ones out until the file is written.
+            let _turn = lock.0.lock().unwrap_or_else(|p| p.into_inner());
+            imaginify_core::export_design(pixels, &meta.export, &meta.out_dir)
+        }))
+    });
+    match saved {
+        Ok(result) => result.map_err(|e| format!("{e:#}")),
+        Err(_) => Err("Internal error while saving the design.".into()),
+    }
 }
 
 #[tauri::command]

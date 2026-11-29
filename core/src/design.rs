@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use image::{DynamicImage, RgbaImage};
+use image::{DynamicImage, RgbImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 
 use crate::{encode, output, scaled_first_frame, Codec, Preview};
@@ -165,16 +165,23 @@ pub fn design_file_base(name: &str) -> String {
 }
 
 /// Encode a finished design and write it into `out_dir` under a name that does
-/// not exist yet. `rgba` must be exactly `width * height * 4` bytes.
-pub fn export_design(rgba: Vec<u8>, e: &DesignExport, out_dir: &Path) -> Result<DesignSaved> {
+/// not exist yet. `rgba` must be exactly `width * height * 4` bytes. It is
+/// borrowed, so the caller's buffer (the IPC request body) is never copied
+/// whole: an opaque design becomes RGB straight from it.
+pub fn export_design(rgba: &[u8], e: &DesignExport, out_dir: &Path) -> Result<DesignSaved> {
     check_design_pixels(e.width, e.height, rgba.len())?;
-    let rgba = RgbaImage::from_raw(e.width, e.height, rgba).context("the design's pixels do not match its size")?;
+    let mismatch = "the design's pixels do not match its size";
     // A fully opaque design drops its alpha channel: a smaller PNG and WebP,
     // and JPEG has nothing to flatten.
-    let img = if rgba.pixels().all(|p| p.0[3] == 255) {
-        DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba).into_rgb8())
+    let (px, _) = rgba.as_chunks::<4>(); // exact: the length was checked to be width x height x 4
+    let img = if px.iter().all(|p| p[3] == 255) {
+        let mut rgb = Vec::with_capacity(px.len() * 3);
+        for p in px {
+            rgb.extend_from_slice(&p[..3]);
+        }
+        DynamicImage::ImageRgb8(RgbImage::from_raw(e.width, e.height, rgb).context(mismatch)?)
     } else {
-        DynamicImage::ImageRgba8(rgba)
+        DynamicImage::ImageRgba8(RgbaImage::from_raw(e.width, e.height, rgba.to_vec()).context(mismatch)?)
     };
     let data = encode::encode(&img, e.format.codec(), e.quality.clamp(1, 100))?;
     drop(img);

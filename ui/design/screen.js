@@ -42,7 +42,10 @@
       tab.tabIndex = on ? 0 : -1;
     }
     D.savePrefs({ screen: design ? 'design' : 'optimise' });
-    if (design) layout();
+    if (design) {
+      D.showOutDir();
+      layout();
+    }
   }
 
   function wireTabs() {
@@ -223,7 +226,7 @@
     $('ds-new-transparent').checked = !prefs.background;
     markPreset();
     showError($('ds-new-err'), null);
-    $('ds-new-warn').hidden = S.doc.layers.length === 0;
+    $('ds-new-warn').hidden = !D.hasUnexportedWork();
     $('ds-new-dialog').showModal();
   }
 
@@ -249,6 +252,7 @@
       generation += 1;
       S.doc = D.newDoc({ width: Number($('ds-new-w').value), height: Number($('ds-new-h').value), background });
       S.sel = null;
+      S.exportedRevision = S.revision; // nothing new to lose yet (undo still brings the old design back)
       D.savePrefs({ width: S.doc.width, height: S.doc.height, background });
       S.zoom = 'fit';
       $('ds-zoom').value = 'fit';
@@ -287,7 +291,7 @@
     const doc = S.doc;
     D.checkpoint(); // before the image is stored, so releasing unused images cannot drop it
     const key = `img${nextImage++}`;
-    D.images.set(key, { bitmap, name: nameOf(path), width, height });
+    D.images.set(key, { bitmap, name: nameOf(path), path, width, height });
     const k = Math.min(1, (doc.width * 0.8) / width, (doc.height * 0.8) / height);
     const w = Math.max(1, Math.round(width * k));
     const h = Math.max(1, Math.round(height * k));
@@ -377,6 +381,7 @@
   wireNewDialog();
   D.wireStage();
   D.wireLayers();
+  D.wireExport();
   $('ds-add-image').addEventListener('click', pickImages);
   $('ds-add-text').addEventListener('click', addText);
   $('ds-undo').addEventListener('click', D.undo);

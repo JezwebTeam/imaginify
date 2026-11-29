@@ -1,5 +1,6 @@
 //! Encoding. Inputs are always L8, La8, Rgb8 or Rgba8 (see `decode::normalise`).
 
+use std::borrow::Cow;
 use std::io::Cursor;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -24,12 +25,13 @@ pub fn encode(img: &DynamicImage, codec: Codec, quality: u8) -> Result<Vec<u8>> 
 
 fn jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
     // JPEG has no alpha: flatten onto white. Greyscale stays greyscale (smaller).
-    let (space, w, h, pixels) = match img {
+    // Pixels already in a layout libjpeg takes are borrowed, not copied.
+    let (space, w, h, pixels): (_, _, _, Cow<[u8]>) = match img {
         DynamicImage::ImageLuma8(g) => (
             mozjpeg::ColorSpace::JCS_GRAYSCALE,
             g.width(),
             g.height(),
-            g.as_raw().clone(),
+            Cow::Borrowed(g.as_raw().as_slice()),
         ),
         DynamicImage::ImageLumaA8(g) => {
             let flat = GrayImage::from_fn(g.width(), g.height(), |x, y| {
@@ -40,7 +42,7 @@ fn jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
                 mozjpeg::ColorSpace::JCS_GRAYSCALE,
                 flat.width(),
                 flat.height(),
-                flat.into_raw(),
+                Cow::Owned(flat.into_raw()),
             )
         }
         DynamicImage::ImageRgba8(rgba) => {
@@ -52,12 +54,23 @@ fn jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
                 mozjpeg::ColorSpace::JCS_RGB,
                 flat.width(),
                 flat.height(),
-                flat.into_raw(),
+                Cow::Owned(flat.into_raw()),
             )
         }
+        DynamicImage::ImageRgb8(rgb) => (
+            mozjpeg::ColorSpace::JCS_RGB,
+            rgb.width(),
+            rgb.height(),
+            Cow::Borrowed(rgb.as_raw().as_slice()),
+        ),
         other => {
             let rgb = other.to_rgb8();
-            (mozjpeg::ColorSpace::JCS_RGB, rgb.width(), rgb.height(), rgb.into_raw())
+            (
+                mozjpeg::ColorSpace::JCS_RGB,
+                rgb.width(),
+                rgb.height(),
+                Cow::Owned(rgb.into_raw()),
+            )
         }
     };
     // libjpeg reports errors by unwinding; keep that inside this function.
@@ -131,10 +144,12 @@ fn check_webp_size(w: u32, h: u32) -> Result<()> {
 fn webp(img: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
     let (w, h) = img.dimensions();
     check_webp_size(w, h)?;
-    let (layout, pixels) = if img.color().has_alpha() {
-        (webp::PixelLayout::Rgba, img.to_rgba8().into_raw())
-    } else {
-        (webp::PixelLayout::Rgb, img.to_rgb8().into_raw())
+    // Pixels already in RGB or RGBA are borrowed, not copied.
+    let (layout, pixels): (_, Cow<[u8]>) = match img {
+        DynamicImage::ImageRgba8(b) => (webp::PixelLayout::Rgba, Cow::Borrowed(b.as_raw().as_slice())),
+        DynamicImage::ImageRgb8(b) => (webp::PixelLayout::Rgb, Cow::Borrowed(b.as_raw().as_slice())),
+        other if other.color().has_alpha() => (webp::PixelLayout::Rgba, Cow::Owned(other.to_rgba8().into_raw())),
+        other => (webp::PixelLayout::Rgb, Cow::Owned(other.to_rgb8().into_raw())),
     };
     let mem = webp::Encoder::new(&pixels, layout, w, h)
         .encode_advanced(&webp_config(quality)?)

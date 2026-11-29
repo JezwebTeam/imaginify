@@ -6,7 +6,7 @@ Dark-mode desktop app (Windows + macOS) that resizes, crops, compresses and conv
 
 | | |
 |---|---|
-| App | Tauri 2. `core/` = `imaginify-core`, the UI-free Rust image pipeline (tests in `core/tests/`); `src-tauri/` = Tauri shell (commands in `src/main.rs`, `tauri.conf.json`, `capabilities/`); `ui/` = plain HTML/CSS/JS window (no framework, no bundler) |
+| App | Tauri 2. `core/` = `imaginify-core`, the UI-free Rust image pipeline (tests in `core/tests/`); `src-tauri/` = Tauri shell (commands in `src/main.rs`, `tauri.conf.json`, `capabilities/`); `ui/` = plain HTML/CSS/JS window (no framework, no bundler). Two screens: Optimise (`ui/main.js`) and Design (`ui/design/*.js`, shared through `window.ImaginifyDesign`; Rust side `core/src/design.rs`) |
 | Version | 1.1.0 (first Tauri release; 1.0.x was Python) |
 | Toolchain | Rust pinned by `rust-toolchain.toml` (rustup at `~/.cargo/bin`, may need adding to PATH); Node 20+ for the Tauri CLI (`npm install`) |
 | Key crates | image, fast_image_resize, mozjpeg, oxipng, webp (libwebp), lcms2, tempfile, rayon |
@@ -28,10 +28,14 @@ Dark-mode desktop app (Windows + macOS) that resizes, crops, compresses and conv
 - **A new `window.__TAURI__` call needs its permission** in `src-tauri/capabilities/default.json`, or it fails only at runtime.
 - **File names reach the DOM via `textContent` only.**
 - **Workflows:** never `${{ }}` inside a `run:` block - pass values through `env:`.
+- **Design export is drawn by the window, written by Rust.** `ui/design/render.js` `drawDoc` draws both the screen and the export; the pixels go to `export_design` as raw RGBA (length checked against width x height x 4 before anything is copied) and out through `write_unique`. Text is drawn only after `document.fonts.load` for its face. `MAX_SIDE` in `ui/design/model.js` mirrors `MAX_DESIGN_SIDE` in `core/src/design.rs`.
+- **Design fonts are bundled** (`ui/fonts/`, SIL OFL 1.1, `OFL.txt` beside each family). Never load fonts from the network; keep each licence file with its font.
 
 ## Known limitations (accepted, do not re-raise)
 
 **A deliberately crafted image can still crash the app** through memory exhaustion deep inside a third-party decoder (e.g. lossless-WebP Huffman tables). It cannot replace or damage any file, but it can leave a hidden `.imaginify-*.tmp` file in the output folder and the rest of the batch undone. Accepted for 1.1.0 by Abner on 2026-10-14; 1.1.1 moves decoding into a worker process so a decoder crash becomes a per-file error. Do not chase further decoder-internal allocation paths before that.
+
+Design mode (1.2.0): designs can't be saved or reopened (export before quitting; the app asks); image and text layers only (no shapes, no rotation); placed images are held at the design's size, about 800 MB in total; if a placed image's file is replaced by a different picture of the same dimensions, an export that needs a sharper copy reloads the new file; the size limit (8192 px per side) is provisional until it is measured on Windows.
 
 CMYK and greyscale ICC profiles are approximated (the decoder converts CMYK before the profile can be applied); the last frame of an animated WebP output gets a duration libwebp estimates; play-once GIFs are written as looping; EXIF orientation on animated WebP is ignored; multi-page TIFFs keep page 1; 16-bit animated PNGs keep only the first frame (with a note); files over 512 MB are refused; on volumes without no-replace rename or hard links, killing the app mid-write can leave one partial new file (never a replaced one); Cmd+Q on macOS skips the "still processing" prompt. Outputs carry no EXIF/metadata and are sRGB; 16-bit sources become 8-bit (deliberate).
 

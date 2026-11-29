@@ -207,7 +207,37 @@
         </div>
       </section>
     </main>
+
+    <footer class="ds-exportbar">
+      <label class="field">Format
+        <select id="ds-format">
+          <option value="png">PNG</option>
+          <option value="jpeg">JPG</option>
+          <option value="webp">WebP</option>
+        </select>
+      </label>
+      <label class="field" for="ds-quality">Quality</label>
+      <input id="ds-quality" type="range" min="1" max="100" value="88" class="ds-quality">
+      <output id="ds-quality-out" class="strong" for="ds-quality">88</output>
+      <label class="field ds-grow">File name <input id="ds-name" type="text" value="Design" spellcheck="false"></label>
+      <span class="dim small ds-outdir">Saves to <span id="ds-out-dir"></span></span>
+      <button type="button" id="ds-browse" class="small">Change…</button>
+      <span class="spacer"></span>
+      <span id="ds-export-status" class="dim small" role="status" aria-live="polite"></span>
+      <button type="button" id="ds-export" class="go">Export design</button>
+    </footer>
   </div>
+
+  <dialog id="ds-export-dialog" aria-labelledby="ds-export-title">
+    <h2 id="ds-export-title">Design exported</h2>
+    <p id="ds-export-summary" class="strong"></p>
+    <p id="ds-export-notes" class="ds-warn" hidden></p>
+    <p class="dim small">Saved in your output folder. An existing file is never replaced: if the name is taken, the new file gets (2), (3) and so on.</p>
+    <div class="row gap end">
+      <button type="button" id="ds-export-open" class="primary">Open output folder</button>
+      <button type="button" id="ds-export-close">Close</button>
+    </div>
+  </dialog>
 
   <dialog id="results">
     <h2 id="results-title">Done</h2>
@@ -249,6 +279,7 @@
   <script src="design/render.js"></script>
   <script src="design/stage.js"></script>
   <script src="design/layers.js"></script>
+  <script src="design/export.js"></script>
   <script src="design/screen.js"></script>
   <script src="main.js"></script>
 </body>

@@ -1,6 +1,6 @@
 # Imaginify
 
-A modern dark-mode desktop app for Windows and macOS to resize, crop, compress and convert images - one at a time or in batches.
+A modern dark-mode desktop app for Windows and macOS to resize, crop, compress and convert images - one at a time or in batches - and to make simple designs from your images and text.
 
 Made by **[JezPress](https://jezpress.com/)**.
 
@@ -18,6 +18,7 @@ Made by **[JezPress](https://jezpress.com/)**.
 - **Animated GIF, WebP and PNG** keep their animation when saved as GIF or WebP.
 - **Fast batches**: several images at once, a **Cancel** button, and a report at the end listing anything that failed, with an **Open output folder** button.
 - Remembers your settings between launches.
+- **Design** screen: start a design at any size (or a preset such as Instagram post, Story, YouTube thumbnail, A4), place images and text, and export it as PNG, JPG or WebP. Eight fonts are included, with outline and shadow, snap guides, layers, and undo.
 
 Supported files: JPG, PNG, WebP, GIF, BMP, TIFF.
 
@@ -48,6 +49,14 @@ Open the DMG and drag Imaginify into Applications (this replaces an older versio
 5. **Choose quality and format.** The **Quality** slider affects JPG and WebP; PNG is always lossless.
 6. **Choose where files go.** Pick an **Output folder** and a **Suffix**.
 7. **Click Process selected.** Watch the progress bar; when it finishes, Imaginify shows how much space was saved and lists any files it could not process.
+
+### Making a design
+
+1. Click **Design** at the top, then **New design…** and pick a preset or type a width and height (up to 8192 px per side). Choose a background colour or **Transparent**.
+2. **Add image** (or drop images on the canvas) and **Add text**. Drag to move, drag a corner to resize (hold Shift to change an image's shape), and use the panel on the right for fonts, colours, outline, shadow and exact positions. The **Layers** list on the left sets the order and hides or locks layers.
+3. Pick a **Format** and **File name** at the bottom and click **Export design**. It is saved in the same output folder as the Optimise screen, and never replaces an existing file.
+
+Designs can't be saved and reopened yet, so export before you quit: Imaginify asks first if a design hasn't been exported.
 
 ## Working on Imaginify
 
