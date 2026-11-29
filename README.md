@@ -22,6 +22,8 @@ Made by **[JezPress](https://jezpress.com/)**.
 
 Supported files: JPG, PNG, WebP, GIF, BMP, TIFF.
 
+Fonts included for designs: Inter, Roboto, Montserrat, Poppins, Playfair Display, Lora, Bebas Neue and Pacifico, all under the SIL Open Font License 1.1 (licence files in `ui/fonts/`).
+
 ## Download and install
 
 Get the latest version from the **[Releases page](https://github.com/JezwebTeam/imaginify/releases)**.

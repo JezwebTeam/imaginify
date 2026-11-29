@@ -44,7 +44,7 @@
   D.pinnedImages = new Set();
 
   /** True when the design has changes that were never exported (designs cannot be saved in 1.2.0). */
-  D.hasUnexportedWork = () => D.state.revision !== D.state.exportedRevision && D.state.doc.layers.length > 0;
+  D.hasUnexportedWork = () => D.state.revision !== D.state.exportedRevision;
 
   /** Placed images by key: { bitmap, name, width, height } (width/height of the original file). */
   D.images = new Map();

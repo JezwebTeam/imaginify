@@ -7,7 +7,7 @@ Dark-mode desktop app (Windows + macOS) that resizes, crops, compresses and conv
 | | |
 |---|---|
 | App | Tauri 2. `core/` = `imaginify-core`, the UI-free Rust image pipeline (tests in `core/tests/`); `src-tauri/` = Tauri shell (commands in `src/main.rs`, `tauri.conf.json`, `capabilities/`); `ui/` = plain HTML/CSS/JS window (no framework, no bundler). Two screens: Optimise (`ui/main.js`) and Design (`ui/design/*.js`, shared through `window.ImaginifyDesign`; Rust side `core/src/design.rs`) |
-| Version | 1.1.0 (first Tauri release; 1.0.x was Python) |
+| Version | 1.2.0 (adds the Design screen; 1.1.0 was the first Tauri release; 1.0.x was Python) |
 | Toolchain | Rust pinned by `rust-toolchain.toml` (rustup at `~/.cargo/bin`, may need adding to PATH); Node 20+ for the Tauri CLI (`npm install`) |
 | Key crates | image, fast_image_resize, mozjpeg, oxipng, webp (libwebp), lcms2, tempfile, rayon |
 | Packaging | macOS: `npm run build:mac` -> ad-hoc-signed `.app` + DMG. Windows: `build_installer_windows.bat` -> `dist\Imaginify.exe` + Inno Setup `dist\Imaginify-Setup-<v>.exe` (installs WebView2 if missing). Each platform builds only on itself; releases come from `release.yml` |

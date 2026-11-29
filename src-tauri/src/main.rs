@@ -193,7 +193,7 @@ async fn process(
 ) -> Result<Vec<Outcome>, String> {
     check_out_dir(&out_dir)?;
     if batch.running.swap(true, Ordering::SeqCst) {
-        return Err("A batch is already running.".into());
+        return Err("Imaginify is still saving (a batch or a design export). Try again when it has finished.".into());
     }
     let _running = RunningGuard(&batch.running);
     batch.cancel.store(false, Ordering::SeqCst);

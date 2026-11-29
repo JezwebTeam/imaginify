@@ -53,7 +53,7 @@
    * canvas) are fetched again at the size the export draws them, so they are
    * not exported blurry. Returns key -> bitmap; the caller closes them.
    */
-  async function sharperImages(doc, notes, reserve) {
+  async function sharperImages(doc, notes, reserve, unreserve) {
     const sharper = new Map();
     const needed = new Map(); // key -> longer side the export needs
     for (const l of doc.layers) {
@@ -76,12 +76,14 @@
         const buf = await invoke('design_image', { path: im.path, maxSide: side });
         const view = new DataView(buf);
         if (view.getUint32(0, true) !== im.width || view.getUint32(4, true) !== im.height) {
+          unreserve(px); // nothing kept, so later images can use the room
           notes.push(`${im.name} was exported at the resolution it was placed at (the file has changed since it was placed).`);
           continue;
         }
         const bitmap = await createImageBitmap(new Blob([new Uint8Array(buf, 9)], { type: 'image/png' }));
         sharper.set(key, bitmap);
       } catch (e) {
+        unreserve(px);
         notes.push(`${im.name} was exported at the resolution it was placed at (could not reload it: ${e}).`);
       }
     }
@@ -111,6 +113,10 @@
       reserved += px;
       return true;
     };
+    const unreserve = (px) => {
+      D.reservedPixels -= px;
+      reserved -= px;
+    };
     D.exporting = true;
     for (const l of doc.layers) if (l.type === 'image') D.pinnedImages.add(l.src);
     setBusy('Preparing…');
@@ -121,14 +127,20 @@
           .filter((l) => l.type === 'text' && !l.hidden)
           .map((l) => document.fonts.load(D.fontString(l), l.text || 'A')),
       );
-      sharper = await sharperImages(doc, notes, reserve);
+      sharper = await sharperImages(doc, notes, reserve, unreserve);
       const canvas = document.createElement('canvas');
       canvas.width = doc.width;
       canvas.height = doc.height;
+      const tooBig = 'This design is too big for the window to draw. Make it smaller and try again.';
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('This design is too big for the window to draw. Make it smaller and try again.');
+      if (!ctx) throw new Error(tooBig);
+      // A canvas the webview cannot back draws nothing and reads back transparent, which would
+      // export a blank file: check it holds a pixel before drawing, and the corners after.
+      ctx.fillRect(0, 0, 1, 1);
+      if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255) throw new Error(tooBig);
       D.drawDoc(ctx, doc, 1, sharper);
       const pixels = ctx.getImageData(0, 0, doc.width, doc.height).data;
+      if (doc.background && (pixels[3] !== 255 || pixels[pixels.length - 1] !== 255)) throw new Error(tooBig);
       canvas.width = 0; // free the full-size canvas before the pixels are sent
       canvas.height = 0;
       for (const b of sharper.values()) b.close();
@@ -141,7 +153,8 @@
       const saved = await invoke('export_design', new Uint8Array(pixels.buffer), {
         headers: { 'x-meta': encodeURIComponent(JSON.stringify(meta)) },
       });
-      S.exportedRevision = revision; // later edits keep the design marked as not exported
+      // Later edits keep the design marked as not exported; a New design made meanwhile stays clean.
+      if (revision > S.exportedRevision) S.exportedRevision = revision;
       if (form.format === 'jpeg' && !doc.background) {
         notes.push('JPG has no transparency, so transparent areas became white.');
       }

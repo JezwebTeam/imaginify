@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "url": "https://jezpress.com/imaginify",
-  "notes": "Rebuilt in Rust + Tauri: never overwrites files, per-image crop with shapes, correct colours, animations kept, smaller downloads."
+  "notes": "New Design screen: make designs from your images and text, and export them as PNG, JPG or WebP."
 }

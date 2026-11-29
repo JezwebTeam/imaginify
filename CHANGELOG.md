@@ -3,6 +3,16 @@
 All notable changes to Imaginify. Newest first. Each `## [X.Y.Z]` section is the
 GitHub release body for that tag, so keep it short, user-facing and ASCII.
 
+## [1.2.0] - 2026-11-29
+
+- New Design screen: switch between Optimise and Design at the top of the window. Start a design at any size up to 8192 px per side, or pick a preset (Instagram post and portrait, Story / Reel, YouTube thumbnail, Full HD, A4 at 300 dpi), with a background colour or a transparent background.
+- Place images (Add image, or drop files on the canvas) and text. Drag to move with snap guides, drag a corner to resize, and set exact positions, opacity and layer order. Hide, lock, duplicate and delete layers, with undo and redo for every change.
+- Text in eight bundled fonts (Inter, Roboto, Montserrat, Poppins, Playfair Display, Lora, Bebas Neue, Pacifico) with size, colour, bold, italic, alignment, line and letter spacing, outline and shadow.
+- Export a design as PNG, JPG or WebP to the same output folder as the Optimise screen. Like everything else in Imaginify it never replaces an existing file. Images are reloaded sharper when a design was enlarged after they were placed.
+- Designs can't be saved and reopened yet: Imaginify asks before you quit or start a new design if a design hasn't been exported.
+- Saving JPG and WebP files uses less memory.
+- The macOS Apple Silicon download is built on a newer GitHub build machine (the old one was retired).
+
 ## [1.1.0] - 2026-10-14
 
 - Rebuilt from the ground up (Rust + Tauri): a much smaller download, and batches process several images at once.
