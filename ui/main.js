@@ -7,7 +7,7 @@ const { getCurrentWindow } = window.__TAURI__.window;
 
 const $ = (id) => document.getElementById(id);
 
-const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'gif'];
+const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'gif', 'heic', 'heif'];
 const SETTINGS_KEY = 'imaginify.settings.v1';
 const RESULTS_SHOWN = 200;
 const MIN_CROP_PX = 4;

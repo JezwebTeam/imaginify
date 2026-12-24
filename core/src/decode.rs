@@ -13,6 +13,8 @@ use image::metadata::{LoopCount, Orientation};
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, ImageFormat, ImageReader, Limits};
 use lcms2::{ColorSpaceSignature, Flags, Intent, PixelFormat, Profile, Transform};
 
+mod heic;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {
     Jpeg,
@@ -21,6 +23,8 @@ pub enum Codec {
     Gif,
     Tiff,
     Bmp,
+    /// HEIC/HEIF: read through the OS decoder, never written.
+    Heic,
 }
 
 impl Codec {
@@ -44,6 +48,8 @@ impl Codec {
             Self::Webp => "webp",
             Self::Gif => "gif",
             Self::Bmp => "bmp",
+            // Never an output codec: `Keep` turns HEIC into JPEG or PNG.
+            Self::Heic => "heic",
             Self::Tiff => {
                 let src_ext = src.extension().and_then(|e| e.to_str()).unwrap_or("");
                 if src_ext.eq_ignore_ascii_case("tiff") {
@@ -116,18 +122,23 @@ pub fn first_frame(anim: Animation) -> Result<DynamicImage> {
 }
 
 fn decode_inner(path: &Path, first_only: bool) -> Result<Decoded> {
+    // HEIF is recognised by its content; the `image` crate cannot read it.
+    if heic::is_heif(path) {
+        check_input_size(path)?;
+        let raw = heic::decode(path, MAX_STILL_BYTES)?;
+        return Ok(Decoded {
+            pixels: Pixels::Still(normalise(raw.img, raw.icc.as_deref(), raw.premultiplied)),
+            codec: Codec::Heic,
+            note: raw.note,
+        });
+    }
     let reader = ImageReader::open(path)
         .with_context(|| format!("cannot open {}", path.display()))?
         .with_guessed_format()?;
     let format = reader.format().ok_or_else(|| anyhow!("not a recognised image file"))?;
     let codec = Codec::from_format(format).ok_or_else(|| anyhow!("unsupported image format {format:?}"))?;
 
-    // Some decoders (WebP, JPEG) read the whole encoded file into memory, so
-    // a small image padded to gigabytes must be refused before they run.
-    let input_len = std::fs::metadata(path)?.len();
-    if input_len > MAX_INPUT_BYTES {
-        bail!("file too large to open (over {} MB)", MAX_INPUT_BYTES / (1024 * 1024));
-    }
+    check_input_size(path)?;
     let mut note = None;
     let open = || -> Result<BufReader<File>> { Ok(BufReader::new(File::open(path)?)) };
     let webp = if codec == Codec::Webp {
@@ -223,6 +234,16 @@ fn decode_inner(path: &Path, first_only: bool) -> Result<Decoded> {
         codec,
         note,
     })
+}
+
+/// Some decoders (WebP, JPEG, HEIC) read the whole encoded file into memory,
+/// so a small image padded to gigabytes must be refused before they run.
+fn check_input_size(path: &Path) -> Result<()> {
+    let input_len = std::fs::metadata(path)?.len();
+    if input_len > MAX_INPUT_BYTES {
+        bail!("file too large to open (over {} MB)", MAX_INPUT_BYTES / (1024 * 1024));
+    }
+    Ok(())
 }
 
 fn too_large() -> anyhow::Error {

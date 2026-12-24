@@ -1106,3 +1106,107 @@ fn sixteen_bit_animated_png_opens_with_a_note() {
     let px = open(o.out.as_ref().unwrap()).to_rgba8().get_pixel(2, 2).0;
     assert!(px[0].abs_diff(156) <= 3, "first frame red ~156, got {px:?}");
 }
+
+// HEIC/HEIF goes through the OS decoder. The fixtures were written by macOS
+// ImageIO: left half red, right half blue (alpha.heic: only the lower half
+// painted, the rest transparent; p3.heic: left half Display P3 (0.4, 0.7, 0.3)).
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
+}
+
+#[test]
+fn heic_is_an_accepted_extension() {
+    assert!(is_supported(Path::new("IMG_0001.HEIC")));
+    assert!(is_supported(Path::new("photo.heif")));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn heic_is_decoded_upright() {
+    // Stored 64x32 with EXIF orientation 6 (rotate 90 degrees clockwise).
+    let d = decode(&fixture("rotated.heic")).unwrap();
+    assert_eq!(d.codec, Codec::Heic);
+    let Pixels::Still(img) = d.pixels else {
+        panic!("still expected")
+    };
+    assert!(matches!(img, DynamicImage::ImageRgb8(_)), "opaque HEIC should be RGB");
+    assert_eq!(img.dimensions(), (32, 64));
+    let top = img.get_pixel(16, 8).0;
+    let bottom = img.get_pixel(16, 56).0;
+    assert!(top[0] > 200 && top[2] < 60, "top should be red, got {top:?}");
+    assert!(
+        bottom[2] > 200 && bottom[0] < 60,
+        "bottom should be blue, got {bottom:?}"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn heic_alpha_is_kept_straight() {
+    let Pixels::Still(img) = decode(&fixture("alpha.heic")).unwrap().pixels else {
+        panic!("still expected")
+    };
+    assert!(matches!(img, DynamicImage::ImageRgba8(_)));
+    assert_eq!(img.get_pixel(10, 4).0[3], 0, "upper half is transparent");
+    let red = img.get_pixel(10, 28).0;
+    assert!(
+        red[3] == 255 && red[0] > 200 && red[2] < 60,
+        "lower left is opaque red, got {red:?}"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn heic_display_p3_becomes_srgb() {
+    let img = decode_first_frame(&fixture("p3.heic")).unwrap();
+    // Unconverted P3 would read about (102, 178, 77); sRGB is about (70, 181, 58).
+    let p = img.get_pixel(10, 16).0;
+    assert!(
+        (55..=85).contains(&p[0]) && (165..=195).contains(&p[1]) && (40..=72).contains(&p[2]),
+        "got {p:?}"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn heic_keep_writes_jpeg_or_png() {
+    let dir = tmpdir();
+    let photo = run(&fixture("rotated.heic"), &settings(OutputFormat::Keep), dir.path());
+    let out = photo.out.unwrap();
+    assert_eq!(out.extension().unwrap(), "jpg");
+    assert_eq!(open(&out).dimensions(), (32, 64));
+    assert!(photo.note.unwrap().contains("JPEG"));
+
+    let transparent = run(&fixture("alpha.heic"), &settings(OutputFormat::Keep), dir.path());
+    let out = transparent.out.unwrap();
+    assert_eq!(out.extension().unwrap(), "png");
+    assert!(open(&out).color().has_alpha());
+
+    let webp = run(&fixture("rotated.heic"), &settings(OutputFormat::Webp), dir.path());
+    assert_eq!(webp.out.unwrap().extension().unwrap(), "webp");
+    assert!(webp.note.is_none());
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+#[test]
+fn heic_elsewhere_is_a_clear_error() {
+    let err = decode(&fixture("rotated.heic")).err().unwrap();
+    assert!(format!("{err:#}").contains("macOS and Windows"), "{err:#}");
+}
+
+#[test]
+fn truncated_heic_is_an_error_not_a_black_picture() {
+    let dir = tmpdir();
+    let bytes = fs::read(fixture("rotated.heic")).unwrap();
+    let cut = dir.path().join("cut.heic");
+    fs::write(&cut, &bytes[..bytes.len() - 40]).unwrap();
+    let err = decode(&cut).err().expect("a truncated HEIC must not decode");
+    assert!(format!("{err:#}").contains("incomplete"), "{err:#}");
+    let out = dir.path().join("out");
+    assert!(process_one(&job(&cut), &settings(OutputFormat::Keep), &out).is_err());
+    assert!(
+        !out.exists() || fs::read_dir(&out).unwrap().next().is_none(),
+        "nothing written"
+    );
+}

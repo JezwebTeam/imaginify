@@ -19,7 +19,7 @@ Light diff-review only (no reviewers) for purely cosmetic changes: copy, colours
 - **Pre-release audit:** both layers, always.
 - **Feature audit on a high-risk diff** (anything that writes files, the save/convert path, threading, build scripts, installers, workflows): both layers.
 - **Other feature audits** (UI layout, presets, labels): layer 1 alone. Brief layer 2 only if layer 1 returned `BLOCK` or you are unsure. State which path you took.
-- **Codex unavailable** (exit 3 or 4; exit 2 is a usage error - fix the call): run layer 2 alone, brief it with `layer 1: unavailable`, and say so in the update and the ledger.
+- **Codex unavailable: Opus runs layer 1, never skip it** (Abner, 2026-12-19). Out of credits / usage limit ("Your workspace is out of credits") -> dispatch an Opus 5.5 reviewer (`model: "opus"`) that follows `.claude/codex-review-prompt.md` and writes the same report format, straight away, no retry. Not installed / not logged in (exit 3) -> same fallback, and tell Abner. Run failed (exit 4) -> retry once, then the fallback. Exit 2 is a usage error - fix the call. Opus layer 1 is capped at 2 rounds; layer 2 still rules on its findings. Record `codex unavailable -> opus (<reason>)` in the update and the ledger.
 
 ## Install check (third layer)
 

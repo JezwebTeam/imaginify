@@ -30,7 +30,9 @@ pub use geometry::{crop_rect, target_size};
 pub use output::{sanitize_suffix, write_unique};
 
 /// File extensions the app accepts (lowercase, no dot).
-pub const SUPPORTED_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "gif"];
+pub const SUPPORTED_EXTS: &[&str] = &[
+    "jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "gif", "heic", "heif",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -226,14 +228,29 @@ pub fn process_one(job: &Job, s: &Settings, out_dir: &Path) -> Result<Outcome> {
         .with_context(|| format!("cannot read {}", src.display()))?
         .len();
     let decoded = decode(src)?;
+    let mut note = decoded.note.map(String::from);
     let out_codec = match s.format {
+        // HEIC cannot be written: photos become JPEG, transparent images PNG.
+        OutputFormat::Keep if decoded.codec == Codec::Heic => {
+            let transparent = matches!(&decoded.pixels, Pixels::Still(img) if img.color().has_alpha());
+            let (codec, name) = if transparent {
+                (Codec::Png, "PNG")
+            } else {
+                (Codec::Jpeg, "JPEG")
+            };
+            let saved_as = format!("HEIC can't be written, so this was saved as {name}");
+            note = Some(match note {
+                Some(earlier) => format!("{earlier}; {saved_as}"),
+                None => saved_as,
+            });
+            codec
+        }
         OutputFormat::Keep => decoded.codec,
         OutputFormat::Jpeg => Codec::Jpeg,
         OutputFormat::Png => Codec::Png,
         OutputFormat::Webp => Codec::Webp,
     };
     let quality = s.quality.clamp(1, 100);
-    let mut note = decoded.note.map(String::from);
     let mut changed = false;
 
     let data = match decoded.pixels {

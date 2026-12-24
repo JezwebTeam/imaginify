@@ -29,6 +29,7 @@ Dark-mode desktop app (Windows + macOS) that resizes, crops, compresses and conv
 - **File names reach the DOM via `textContent` only.**
 - **Workflows:** never `${{ }}` inside a `run:` block - pass values through `env:`.
 - **Design export is drawn by the window, written by Rust.** `ui/design/render.js` `drawDoc` draws both the screen and the export; the pixels go to `export_design` as raw RGBA (length checked against width x height x 4 before anything is copied) and out through `write_unique`. Text is drawn only after `document.fonts.load` for its face. `MAX_SIDE` in `ui/design/model.js` mirrors `MAX_DESIGN_SIDE` in `core/src/design.rs`.
+- **HEIC is decoded by the OS, never bundled** (`core/src/decode/heic.rs`): ImageIO on macOS, WIC on Windows (needs Microsoft's HEIF + HEVC extensions), an error elsewhere. Detected by its `ftyp` brands, not the extension; AVIF is not accepted. It is never written: `Keep` saves JPEG, or PNG with transparency. Don't add libheif/libde265 (HEVC patents, LGPL, decoder attack surface): Abner chose this on 2026-12-24.
 - **Design fonts are bundled** (`ui/fonts/`, SIL OFL 1.1, `OFL.txt` beside each family). Never load fonts from the network; keep each licence file with its font.
 
 ## Known limitations (accepted, do not re-raise)

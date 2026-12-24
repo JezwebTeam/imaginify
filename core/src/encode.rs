@@ -20,6 +20,7 @@ pub fn encode(img: &DynamicImage, codec: Codec, quality: u8) -> Result<Vec<u8>> 
         Codec::Gif => gif(vec![Frame::new(img.to_rgba8())], LoopCount::Infinite),
         Codec::Tiff => write_with(img, ImageFormat::Tiff),
         Codec::Bmp => write_with(img, ImageFormat::Bmp),
+        Codec::Heic => bail!("Imaginify cannot write HEIC files"),
     }
 }
 

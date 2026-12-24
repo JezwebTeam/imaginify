@@ -20,7 +20,7 @@ Made by **[JezPress](https://jezpress.com/)**.
 - Remembers your settings between launches.
 - **Design** screen: start a design at any size (or a preset such as Instagram post, Story, YouTube thumbnail, A4), place images and text, and export it as PNG, JPG or WebP. Eight fonts are included, with outline and shadow, snap guides, layers, and undo.
 
-Supported files: JPG, PNG, WebP, GIF, BMP, TIFF.
+Supported files: JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC/HEIF (iPhone photos; opened only, saved as JPG, or PNG when transparent). On Windows, HEIC needs two Microsoft Store apps: *HEIF Image Extensions* (free) and *HEVC Video Extensions* (a small charge, though many PCs already have it).
 
 Fonts included for designs: Inter, Roboto, Montserrat, Poppins, Playfair Display, Lora, Bebas Neue and Pacifico, all under the SIL Open Font License 1.1 (licence files in `ui/fonts/`).
 

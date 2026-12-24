@@ -31,7 +31,7 @@
   ];
 
   /** File types an image layer can come from (same list as the Optimise screen). */
-  D.IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'gif'];
+  D.IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'gif', 'heic', 'heif'];
 
   /** Everything the Design screen shows. `doc` is the only part undo restores. */
   /**
