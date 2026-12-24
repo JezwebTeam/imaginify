@@ -8,6 +8,8 @@
 
 use std::fs::File;
 use std::io::Read;
+
+use super::MAX_INPUT_BYTES;
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
@@ -91,55 +93,70 @@ fn drop_opaque_alpha(rgba: Vec<u8>, width: u32, height: u32) -> Result<DynamicIm
 /// Read the file (its size is already capped by `MAX_INPUT_BYTES`), refuse a
 /// truncated one, and hand the bytes to the OS decoder.
 pub(super) fn decode(path: &Path, max_bytes: u64) -> Result<Raw> {
-    let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let cannot_read = || format!("cannot read {}", path.display());
+    // Bounded even if the file grew after the size check (still syncing).
+    let mut bytes = Vec::new();
+    File::open(path)
+        .with_context(cannot_read)?
+        .take(MAX_INPUT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .with_context(cannot_read)?;
+    if bytes.len() as u64 > MAX_INPUT_BYTES {
+        bail!("file too large to open (over {} MB)", MAX_INPUT_BYTES / (1024 * 1024));
+    }
     check_complete(&bytes)?;
-    os::decode(&bytes, max_bytes)
+    os::decode(bytes, max_bytes)
 }
 
-/// Every top-level ISO-BMFF box must fit inside the file, and the image data
-/// must be there. ImageIO decodes a cut-off HEIC as a black picture and
-/// reports success, so a partial copy or download is caught here instead.
+/// The header box (`meta`, or `moov` for a sequence) and the image data
+/// (`mdat`) must each be present and whole. ImageIO decodes a cut-off HEIC as
+/// a black picture and reports success, so a partial copy or download is
+/// caught here instead. After both, anything that is not one of those boxes
+/// (a vendor trailer - Samsung Gallery appends one - or a cut-short extra
+/// box) is ignored: the picture itself is complete.
+///
+/// A HEIF that keeps all its pixels inside `meta` (an `idat` box, no `mdat`)
+/// is refused: an `idat` alone cannot show the picture is all there (iPhone
+/// grid photos keep their tile layout in one), and no camera or phone writes
+/// such files.
 fn check_complete(b: &[u8]) -> Result<()> {
     let len = b.len() as u64;
-    let (mut header_box, mut data) = (false, false);
+    let (mut header_box, mut mdat) = (false, false);
     let mut pos = 0u64;
     while pos < len {
+        let complete = header_box && mdat;
         let rest = &b[pos as usize..];
         if rest.len() < 8 {
-            // A few bytes of zero padding after the last box are harmless.
-            if rest.iter().all(|&x| x == 0) {
+            if complete {
                 break;
             }
             bail!(INCOMPLETE);
         }
+        let kind = &rest[4..8];
+        let essential = matches!(kind, b"meta" | b"moov" | b"mdat");
         let size32 = u32::from_be_bytes([rest[0], rest[1], rest[2], rest[3]]);
         let (size, header) = match size32 {
             0 => (len - pos, 8), // runs to the end of the file
-            1 => {
-                let Some(large) = rest.get(8..16) else {
-                    bail!(INCOMPLETE)
-                };
-                (u64::from_be_bytes(large.try_into()?), 16)
-            }
+            1 => match rest.get(8..16) {
+                Some(large) => (u64::from_be_bytes(large.try_into()?), 16),
+                None => (u64::MAX, 16), // header itself cut short
+            },
             s => (u64::from(s), 8),
         };
         if size < header || size > len - pos {
+            if complete && !essential {
+                break;
+            }
             bail!(INCOMPLETE);
         }
-        let body = &rest[header as usize..size as usize];
-        match &rest[4..8] {
-            b"meta" => {
-                header_box = true;
-                // Small images may keep their data inside `meta` (an `idat` box).
-                data |= body.windows(4).any(|w| w == b"idat");
-            }
-            b"moov" => header_box = true,
-            b"mdat" => data = true,
+        match kind {
+            b"meta" | b"moov" => header_box = true,
+            b"mdat" => mdat = true,
             _ => {}
         }
         pos += size;
     }
-    if !(header_box && data) {
+    if !(header_box && mdat) {
         bail!(INCOMPLETE);
     }
     Ok(())
@@ -162,9 +179,9 @@ mod os {
         anyhow!("macOS could not read this HEIC file")
     }
 
-    pub fn decode(bytes: &[u8], max_bytes: u64) -> Result<Raw> {
-        // The source and its copy of the file are dropped as soon as the
-        // image is made, before the bitmap is allocated.
+    pub fn decode(bytes: Vec<u8>, max_bytes: u64) -> Result<Raw> {
+        // The file's bytes, ImageIO's copy of them and the source are all
+        // dropped once the image is made, before the bitmap is allocated.
         let (img, note) = upright_image(bytes, max_bytes)?;
         let (w, h) = (CGImage::width(Some(&img)), CGImage::height(Some(&img)));
         check_size(w as u64, h as u64, max_bytes)?;
@@ -237,10 +254,11 @@ mod os {
     /// The primary image at full size, with the file's rotation/mirroring
     /// applied: the same upright picture Preview shows.
     fn upright_image(
-        bytes: &[u8],
+        bytes: Vec<u8>,
         max_bytes: u64,
     ) -> Result<(objc2_core_foundation::CFRetained<CGImage>, Option<&'static str>)> {
-        let data = CFData::from_bytes(bytes);
+        let data = CFData::from_bytes(&bytes);
+        drop(bytes);
         // SAFETY: no options dictionary.
         let src = unsafe { CGImageSource::with_data(&data, None) }.ok_or_else(unreadable)?;
         // SAFETY: plain getters on a valid source.
@@ -326,20 +344,25 @@ mod os {
         }
     }
 
+    const NEEDS_HEVC: &str = "If \"HEVC Video Extensions\" is not installed, install it from the Microsoft Store";
+
+    /// Media Foundation found no HEVC decoder (MF_E_TOPO_CODEC_NOT_FOUND).
+    const MF_CODEC_NOT_FOUND: windows::core::HRESULT = windows::core::HRESULT(0xC00D5212_u32 as i32);
+
     /// Only a missing codec means "install the extensions"; anything else is
     /// reported as it is.
     fn open_error(e: windows::core::Error) -> anyhow::Error {
-        if e.code() == WINCODEC_ERR_COMPONENTNOTFOUND {
-            anyhow!(NEEDS_EXTENSIONS)
-        } else {
-            anyhow!("Windows could not read this HEIC file ({e})")
+        match e.code() {
+            WINCODEC_ERR_COMPONENTNOTFOUND => anyhow!(NEEDS_EXTENSIONS),
+            MF_CODEC_NOT_FOUND => anyhow!("Windows could not decode this HEIC file. {NEEDS_HEVC}"),
+            _ => anyhow!("Windows could not read this HEIC file ({e})"),
         }
     }
 
-    pub fn decode(bytes: &[u8], max_bytes: u64) -> Result<Raw> {
+    pub fn decode(bytes: Vec<u8>, max_bytes: u64) -> Result<Raw> {
         // SAFETY: COM calls on interfaces WIC hands back; every buffer passed
-        // is sized for the call. The stream reads `bytes`, which outlives
-        // every COM object here (they are locals of this function).
+        // is sized for the call. The stream reads `bytes`, a parameter, which
+        // is dropped after every COM object here (they are locals).
         unsafe {
             // A thread already in another apartment (RPC_E_CHANGED_MODE) can
             // still create in-process WIC objects; only balance our own init.
@@ -348,7 +371,7 @@ mod os {
             // Decoding from memory (not the path) avoids WIC's 260-character
             // path limit; the read was already size-checked.
             let stream = factory.CreateStream()?;
-            stream.InitializeFromMemory(bytes)?;
+            stream.InitializeFromMemory(&bytes)?;
             let decoder = factory
                 .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
                 .map_err(open_error)?;
@@ -371,13 +394,13 @@ mod os {
                 None::<&IWICPalette>,
                 0.0,
                 WICBitmapPaletteTypeCustom,
-            )?;
+            )
+            .map_err(open_error)?;
             let mut buf = vec![0u8; w as usize * h as usize * 4];
             // Without the HEVC extension the decoder exists but cannot
             // produce pixels; that failure surfaces here.
-            conv.CopyPixels(std::ptr::null(), w * 4, &mut buf).map_err(|e| {
-                anyhow!("Windows could not decode this HEIC file ({e}). If \"HEVC Video Extensions\" is not installed, install it from the Microsoft Store")
-            })?;
+            conv.CopyPixels(std::ptr::null(), w * 4, &mut buf)
+                .map_err(|e| anyhow!("Windows could not decode this HEIC file ({e}). {NEEDS_HEVC}"))?;
             let mut img = drop_opaque_alpha(buf, w, h)?;
             img.apply_orientation(orientation);
             Ok(Raw {
@@ -446,7 +469,7 @@ mod os {
     use super::Raw;
     use anyhow::{bail, Result};
 
-    pub fn decode(_bytes: &[u8], _max_bytes: u64) -> Result<Raw> {
+    pub fn decode(_bytes: Vec<u8>, _max_bytes: u64) -> Result<Raw> {
         bail!("HEIC files can only be opened on macOS and Windows")
     }
 }
@@ -485,9 +508,16 @@ mod tests {
         to_end.extend_from_slice(&[7; 40]);
         let f = [bx(b"ftyp", b"heic\0\0\0\0"), bx(b"meta", &[0; 8]), to_end].concat();
         assert!(check_complete(&f).is_ok());
-        // Image data kept inside `meta`.
-        let f = [bx(b"ftyp", b"heic\0\0\0\0"), bx(b"meta", &bx(b"idat", &[1; 8]))].concat();
-        assert!(check_complete(&f).is_ok());
+        // A vendor trailer, or a cut-short extra box, after a complete image.
+        let base = [
+            bx(b"ftyp", b"heic\0\0\0\0"),
+            bx(b"meta", &[0; 8]),
+            bx(b"mdat", &[1; 40]),
+        ]
+        .concat();
+        assert!(check_complete(&[base.as_slice(), b"SEFHxxxxxxxxSEFT"].concat()).is_ok());
+        assert!(check_complete(&[base.as_slice(), b"abc"].concat()).is_ok());
+        assert!(check_complete(&[base.as_slice(), &bx(b"mpvd", &[2; 50])[..30]].concat()).is_ok());
     }
 
     #[test]
@@ -504,6 +534,17 @@ mod tests {
         // Cut exactly between boxes: the image data is missing.
         let no_data = [bx(b"ftyp", b"heic\0\0\0\0"), bx(b"meta", &[0; 20])].concat();
         assert!(check_complete(&no_data).is_err());
+        // An idat in meta (grid photos keep their tile layout there) does not
+        // excuse a cut or missing mdat.
+        let meta = [&[0u8; 4][..], &bx(b"idat", &[1; 8])].concat();
+        let f = [bx(b"ftyp", b"heic\0\0\0\0"), bx(b"meta", &meta), bx(b"mdat", &[1; 100])].concat();
+        assert!(check_complete(&f[..f.len() - 10]).is_err());
+        let mdat_at = f.len() - 108;
+        assert!(check_complete(&f[..mdat_at]).is_err(), "cut exactly before mdat");
+        assert!(check_complete(&f[..mdat_at + 5]).is_err(), "cut inside the mdat header");
+        // A second, cut-short mdat after a whole one still fails.
+        let twice = [f.as_slice(), &bx(b"mdat", &[1; 100])[..50]].concat();
+        assert!(check_complete(&twice).is_err());
         // A box smaller than its own header.
         let mut bad = f.clone();
         bad[0..4].copy_from_slice(&4u32.to_be_bytes());

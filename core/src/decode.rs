@@ -125,7 +125,10 @@ fn decode_inner(path: &Path, first_only: bool) -> Result<Decoded> {
     // HEIF is recognised by its content; the `image` crate cannot read it.
     if heic::is_heif(path) {
         check_input_size(path)?;
-        let raw = heic::decode(path, MAX_STILL_BYTES)?;
+        // The OS decoder's own image, its working copy and ours are alive
+        // together, so HEIC gets a third of the still budget (about 89 MP,
+        // above any phone photo) to keep the peak near MAX_STILL_BYTES.
+        let raw = heic::decode(path, MAX_STILL_BYTES / 3)?;
         return Ok(Decoded {
             pixels: Pixels::Still(normalise(raw.img, raw.icc.as_deref(), raw.premultiplied)),
             codec: Codec::Heic,

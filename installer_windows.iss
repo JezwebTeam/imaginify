@@ -9,7 +9,7 @@
 ; ============================================================
 
 #define MyAppName       "Imaginify"
-#define MyAppVersion    "1.2.0"
+#define MyAppVersion    "1.2.1"
 #define MyAppPublisher  "JezPress"
 #define MyAppURL        "https://jezpress.com/"
 #define MyAppExeName    "Imaginify.exe"

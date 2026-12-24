@@ -3,6 +3,13 @@
 All notable changes to Imaginify. Newest first. Each `## [X.Y.Z]` section is the
 GitHub release body for that tag, so keep it short, user-facing and ASCII.
 
+## [1.2.1] - 2026-12-25
+
+- Opens HEIC/HEIF photos (from iPhones and many Android phones), in both Optimise and Design. Photos are turned upright and their colours converted to standard sRGB, like other photos.
+- HEIC can't be saved: with "Keep original", a HEIC photo is saved as JPG (or PNG if it has transparency), and the file list says so.
+- A HEIC that was only partly copied or downloaded is reported as incomplete instead of being saved as a black picture. Files holding several images (bursts, live sequences) keep the main image, with a note.
+- On Windows, HEIC needs two Microsoft Store apps: "HEIF Image Extensions" (free) and "HEVC Video Extensions" (many PCs already have it). Imaginify says what to install if they are missing.
+
 ## [1.2.0] - 2026-11-29
 
 - New Design screen: switch between Optimise and Design at the top of the window. Start a design at any size up to 8192 px per side, or pick a preset (Instagram post and portrait, Story / Reel, YouTube thumbnail, Full HD, A4 at 300 dpi), with a background colour or a transparent background.
